@@ -489,7 +489,6 @@ async function renderGrid(newIds = []){
     const n = String(total - i).padStart(w, '0');
     html.push(`<div class="tile${newIds.includes(p.id) ? ' new' : ''}" draggable="true" data-id="${p.id}" title="Posting order ${n}${p.date ? ' · ' + esc(fmtDate(p)) : ''}">
       ${u ? `<img src="${u}" alt="">` : ''}
-      <span class="num">${n}</span>
       ${p.type !== 'single' ? `<span class="type">${ICON[p.type]}</span>` : ''}
       ${p.date ? `<span class="date">${esc(fmtDate(p))}</span>` : (p.caption ? '<span class="cap" title="Has caption"></span>' : '')}
     </div>`);
