@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glissant · Feed Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --black:#000; --white:#fff; --gold:#B8924A;
+    --line:rgba(0,0,0,.12); --soft:rgba(0,0,0,.55); --faint:rgba(0,0,0,.04);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:'Montserrat',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--white);color:var(--black);-webkit-font-smoothing:antialiased;min-height:100vh}
+  button{font-family:inherit;cursor:pointer}
+  input,textarea{font-family:inherit;color:inherit}
+  svg{display:block}
+
+  /* ---------- Top toolbar ---------- */
+  .toolbar{position:sticky;top:0;z-index:50;background:var(--black);color:var(--white);display:flex;align-items:center;gap:10px;padding:12px 20px;flex-wrap:wrap}
+  .brand{font-weight:600;letter-spacing:.32em;font-size:13px;text-transform:uppercase;margin-right:auto;display:flex;align-items:center;gap:12px}
+  .brand small{font-weight:400;letter-spacing:.18em;color:var(--gold);font-size:10px}
+  .tbtn{background:transparent;color:var(--white);border:1px solid rgba(255,255,255,.35);padding:9px 14px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:500;display:inline-flex;align-items:center;gap:8px;border-radius:0;transition:all .15s}
+  .tbtn:hover{border-color:var(--gold);color:var(--gold)}
+  .tbtn.primary{background:var(--gold);border-color:var(--gold);color:var(--black)}
+  .tbtn.primary:hover{background:var(--white);border-color:var(--white);color:var(--black)}
+  .tbtn.on{border-color:var(--gold);color:var(--gold)}
+  .tbtn:disabled{opacity:.35;cursor:default;border-color:rgba(255,255,255,.35);color:var(--white)}
+  .tbtn svg{width:14px;height:14px}
+  .saved{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.6);min-width:70px;text-align:right}
+  .saved b{color:var(--gold);font-weight:500}
+
+  .hint{text-align:center;font-size:11px;letter-spacing:.08em;color:var(--soft);padding:16px 16px 0}
+  .hint b{color:var(--gold);font-weight:600}
+
+  /* ---------- Stage + phone ---------- */
+  .stage{display:flex;justify-content:center;padding:18px 16px 80px}
+  .phone{width:100%;max-width:480px;background:var(--white);border:1px solid var(--line);position:relative}
+  body.preview .phone{width:390px;max-width:390px;border:10px solid var(--black);border-radius:46px;overflow:hidden;box-shadow:0 0 0 1px var(--gold),0 30px 60px rgba(0,0,0,.18)}
+  body.preview .hint{visibility:hidden}
+  .statusbar{display:none;height:44px;align-items:center;justify-content:space-between;padding:0 26px 0 30px;font-size:14px;font-weight:600}
+  body.preview .statusbar{display:flex}
+  .statusbar .notch{width:110px;height:30px;background:var(--black);border-radius:20px}
+  .statusbar .icons{display:flex;gap:5px;align-items:center}
+  .scroller{}
+  body.preview .scroller{height:760px;overflow-y:auto;scrollbar-width:none}
+  body.preview .scroller::-webkit-scrollbar{display:none}
+
+  /* ---------- IG header ---------- */
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 6px}
+  .topbar .uname{display:flex;align-items:center;gap:4px;font-weight:700;font-size:20px;letter-spacing:-.01em}
+  .topbar .icons{display:flex;gap:18px}
+  .topbar svg{width:24px;height:24px}
+
+  .prof{display:flex;align-items:center;gap:22px;padding:8px 16px 4px}
+  .avatar{width:86px;height:86px;border-radius:50%;flex:none;position:relative;cursor:pointer;padding:3px;background:var(--gold)}
+  .avatar .in{width:100%;height:100%;border-radius:50%;border:3px solid var(--white);background:var(--black) center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:28px;font-weight:300;letter-spacing:.06em;overflow:hidden}
+  .avatar .cam{position:absolute;right:0;bottom:0;width:26px;height:26px;border-radius:50%;background:var(--black);border:2px solid var(--white);display:flex;align-items:center;justify-content:center}
+  .avatar .cam svg{width:13px;height:13px;stroke:var(--gold)}
+  body.preview .avatar .cam{display:none}
+  body.preview .avatar{cursor:default}
+  .right{flex:1;min-width:0}
+  .dname{font-weight:600;font-size:14px;margin-bottom:6px}
+  .counts{display:flex;justify-content:space-between;gap:6px}
+  .count{text-align:left}
+  .count .n{font-weight:700;font-size:16px;display:block;min-width:20px}
+  .count .l{font-size:13px}
+
+  .bio{padding:8px 16px 0;font-size:13.5px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word;min-height:20px}
+
+  [contenteditable]{outline:none;border-radius:2px;transition:box-shadow .15s}
+  body:not(.preview) [contenteditable]:hover{box-shadow:0 0 0 1px rgba(184,146,74,.6)}
+  body:not(.preview) [contenteditable]:focus{box-shadow:0 0 0 1px var(--gold);background:rgba(184,146,74,.06)}
+  [contenteditable]:empty:before{content:attr(data-ph);color:rgba(0,0,0,.35)}
+
+  .pbtns{display:flex;gap:6px;padding:12px 16px 4px}
+  .pbtns div{flex:1;background:var(--faint);border:1px solid var(--line);text-align:center;font-size:13px;font-weight:600;padding:7px 0;border-radius:8px}
+
+  /* ---------- Highlights ---------- */
+  .hls{display:flex;gap:16px;overflow-x:auto;padding:14px 16px 10px;scrollbar-width:none}
+  .hls::-webkit-scrollbar{display:none}
+  .hl{flex:none;width:66px;text-align:center;cursor:pointer;background:none;border:none;padding:0;color:inherit}
+  .hl .ring{width:66px;height:66px;border-radius:50%;border:1px solid var(--line);padding:3px}
+  .hl .cv{width:100%;height:100%;border-radius:50%;background:var(--black) center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:18px;font-weight:300}
+  .hl .t{font-size:11.5px;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hl.add .ring{border:1px dashed var(--gold)}
+  .hl.add .cv{background:var(--white);color:var(--gold)}
+  .hl.add .cv svg{width:22px;height:22px;stroke:var(--gold)}
+  body.preview .hl.add{display:none}
+  body.preview .hl{cursor:default}
+
+  /* ---------- Tabs ---------- */
+  .tabs{display:flex;border-top:1px solid var(--line);margin-top:6px}
+  .tabs div{flex:1;display:flex;justify-content:center;padding:10px 0;opacity:.4}
+  .tabs div.on{opacity:1;border-bottom:1.5px solid var(--black)}
+  .tabs svg{width:24px;height:24px}
+
+  /* ---------- Grid ---------- */
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;position:relative}
+  .tile{position:relative;aspect-ratio:3/4;overflow:hidden;background:var(--faint);cursor:pointer;user-select:none;-webkit-user-select:none}
+  .tile img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+  .tile .type{position:absolute;top:7px;right:7px;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
+  .tile .type svg{width:18px;height:18px}
+  .tile .num{position:absolute;top:6px;left:6px;background:var(--black);color:var(--gold);font-size:10px;font-weight:600;letter-spacing:.06em;padding:3px 6px}
+  .tile .date{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:var(--white);font-size:10px;letter-spacing:.06em;font-weight:500;padding:16px 7px 6px}
+  .tile .cap{position:absolute;right:6px;bottom:6px;width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 1.5px var(--white)}
+  body.preview .tile .num, body.preview .tile .date, body.preview .tile .cap{display:none}
+  .tile.dragging{opacity:.25}
+  .tile.dragging img{filter:grayscale(1)}
+  .tile:hover:not(.dragging){outline:2px solid var(--gold);outline-offset:-2px}
+  body.preview .tile:hover{outline:none}
+  .tile.new{animation:pop .5s ease}
+  @keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+
+  .empty{padding:48px 24px 64px;text-align:center}
+  .empty .box{border:1px dashed var(--gold);padding:36px 20px;cursor:pointer}
+  .empty h3{font-weight:500;letter-spacing:.2em;text-transform:uppercase;font-size:12px;margin:14px 0 8px}
+  .empty p{font-size:12px;color:var(--soft);margin:0;line-height:1.6}
+  .empty svg{width:34px;height:34px;stroke:var(--gold);margin:0 auto}
+
+  /* ---------- Drop overlay ---------- */
+  .dropov{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:200;display:none;align-items:center;justify-content:center;pointer-events:none}
+  .dropov.show{display:flex}
+  .dropov div{border:1.5px dashed var(--gold);color:var(--white);padding:60px 80px;text-align:center;letter-spacing:.24em;text-transform:uppercase;font-size:13px}
+  .dropov div span{display:block;color:var(--gold);font-size:10px;margin-top:12px;letter-spacing:.18em}
+
+  /* ---------- Modal ---------- */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.86);z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
+  .modal.show{display:flex}
+  .x{position:fixed;top:14px;right:18px;background:none;border:none;color:var(--white);padding:6px;z-index:110}
+  .x svg{width:26px;height:26px;stroke:var(--white)}
+  .nav{position:fixed;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;background:var(--white);border:none;display:flex;align-items:center;justify-content:center;z-index:110}
+  .nav svg{width:18px;height:18px}
+  .nav.prev{left:16px}.nav.next{right:16px}
+  .nav:disabled{opacity:0;pointer-events:none}
+
+  .post{display:flex;background:var(--white);max-width:1080px;width:100%;max-height:calc(100vh - 40px)}
+  .post .media{flex:1 1 auto;background:var(--black);display:flex;align-items:center;justify-content:center;min-width:0;position:relative}
+  .post .media .frame{position:relative;aspect-ratio:4/5;height:min(calc(100vh - 40px),900px);max-width:100%}
+  .post .media img{width:100%;height:100%;object-fit:cover;display:block}
+  .crop{position:absolute;left:0;right:0;pointer-events:none;display:none}
+  .crop.top{top:0;height:3.125%;border-bottom:1px dashed var(--gold);background:rgba(0,0,0,.45)}
+  .crop.bot{bottom:0;height:3.125%;border-top:1px dashed var(--gold);background:rgba(0,0,0,.45)}
+  .media.showcrop .crop{display:block}
+  .side{width:360px;flex:none;display:flex;flex-direction:column;border-left:1px solid var(--line);max-height:calc(100vh - 40px)}
+  .side .hd{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .side .hd .mini{width:32px;height:32px;border-radius:50%;background:var(--black) center/cover;flex:none;box-shadow:0 0 0 1.5px var(--white),0 0 0 2.5px var(--gold)}
+  .side .hd b{font-size:14px;font-weight:600}
+  .side .hd .pos{margin-left:auto;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);font-weight:600}
+  .side .body{padding:16px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:18px}
+  .lbl{font-size:10px;letter-spacing:.2em;text-transform:uppercase;font-weight:600;margin-bottom:8px;display:block}
+  .seg{display:flex;border:1px solid var(--black)}
+  .seg button{flex:1;background:var(--white);border:none;padding:9px 4px;font-size:11px;font-weight:500;letter-spacing:.06em;display:flex;align-items:center;justify-content:center;gap:6px}
+  .seg button+button{border-left:1px solid var(--black)}
+  .seg button svg{width:14px;height:14px}
+  .seg button.on{background:var(--black);color:var(--gold)}
+  .seg button.on svg *{stroke:var(--gold)}
+  .seg button.on svg .fill{fill:var(--gold)}
+  .field{width:100%;border:1px solid var(--line);padding:10px 12px;font-size:13px;background:var(--white);border-radius:0}
+  .field:focus{outline:none;border-color:var(--gold)}
+  textarea.field{min-height:200px;resize:vertical;line-height:1.5}
+  .meta{display:flex;justify-content:space-between;font-size:10.5px;color:var(--soft);margin-top:6px;letter-spacing:.02em}
+  .meta .warn{color:var(--gold);font-weight:600}
+  .row{display:flex;gap:8px;align-items:center}
+  .linkbtn{background:none;border:none;padding:0;font-size:11px;color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+  .chk{display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer}
+  .chk input{accent-color:var(--gold);width:15px;height:15px}
+  .moves{display:flex;gap:8px}
+  .obtn{flex:1;background:var(--white);border:1px solid var(--black);padding:9px 8px;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:500}
+  .obtn:hover{border-color:var(--gold);color:var(--gold)}
+  .obtn:disabled{opacity:.3;cursor:default;color:var(--black);border-color:var(--black)}
+  .side .ft{padding:12px 16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .del{background:none;border:none;color:var(--black);font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;display:flex;align-items:center;gap:6px;padding:6px 0}
+  .del:hover{color:var(--gold)}
+  .del svg{width:15px;height:15px}
+  .done{background:var(--black);color:var(--white);border:none;padding:10px 22px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:500}
+  .done:hover{background:var(--gold);color:var(--black)}
+
+  /* small dialog (highlights) */
+  .dlg{background:var(--white);width:100%;max-width:360px;padding:26px 24px 22px}
+  .dlg h4{margin:0 0 18px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;font-weight:600;text-align:center}
+  .dlg .bigcv{width:96px;height:96px;border-radius:50%;margin:0 auto 8px;border:1px solid var(--line);padding:4px;cursor:pointer}
+  .dlg .bigcv div{width:100%;height:100%;border-radius:50%;background:var(--black) center/cover;display:flex;align-items:center;justify-content:center;color:var(--gold)}
+  .dlg .center{text-align:center;margin-bottom:16px}
+  .dlg .acts{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
+  .dlg .moves{margin-top:12px}
+
+  /* toast */
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--black);color:var(--white);font-size:12px;letter-spacing:.06em;padding:12px 18px;opacity:0;transition:all .25s;z-index:300;display:flex;gap:14px;align-items:center;border-left:3px solid var(--gold)}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+  .toast button{background:none;border:none;color:var(--gold);font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;padding:0}
+
+  @media (max-width:820px){
+    .post{flex-direction:column;overflow-y:auto}
+    .post .media .frame{height:auto;width:100%}
+    .side{width:100%;border-left:none;max-height:none}
+    .nav{top:auto;bottom:16px;transform:none}
+    .brand small{display:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="brand">Glissant <small>Feed Planner</small></div>
+  <button class="tbtn primary" id="btnAdd" title="Add images (or drag them onto the page)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Add posts</button>
+  <button class="tbtn" id="btnUndo" disabled title="Undo (Ctrl/Cmd + Z)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
+  <button class="tbtn" id="btnPreview" title="See the feed at real phone width">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg><span>Phone preview</span></button>
+  <button class="tbtn" id="btnExport" title="Download images in posting order + captions">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Export</button>
+  <div class="saved" id="saved"></div>
+</div>
+
+<div class="hint">Click any text to edit it · Drag posts to reorder · Click a post to open it · <b>Drop images anywhere</b> to upload</div>
+
+<div class="stage">
+  <div class="phone">
+    <div class="statusbar"><span id="clock">9:41</span><span class="notch"></span>
+      <span class="icons">
+        <svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+        <svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3" fill="none" stroke="#000" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2"/><rect x="23" y="4" width="1.5" height="4" rx=".7" opacity=".4"/></svg>
+      </span>
+    </div>
+    <div class="scroller">
+      <div class="topbar">
+        <div class="uname">
+          <svg viewBox="0 0 24 24" width="14" height="14" style="width:14px;height:14px" fill="none" stroke="#000" stroke-width="2.2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <span contenteditable="true" spellcheck="false" data-field="username" data-ph="username" class="one"></span>
+          <svg viewBox="0 0 24 24" style="width:16px;height:16px" fill="none" stroke="#000" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+        <div class="icons">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </div>
+      </div>
+
+      <div class="prof">
+        <div class="avatar" id="avatar" title="Click to upload profile picture"><div class="in" id="avatarIn">G</div>
+          <div class="cam"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div></div>
+        <div class="right">
+          <div class="dname one" contenteditable="true" data-field="name" data-ph="Name"></div>
+          <div class="counts">
+            <div class="count"><span class="n one" contenteditable="true" data-field="posts" data-ph="0"></span><span class="l">posts</span></div>
+            <div class="count"><span class="n one" contenteditable="true" data-field="followers" data-ph="0"></span><span class="l">followers</span></div>
+            <div class="count"><span class="n one" contenteditable="true" data-field="following" data-ph="0"></span><span class="l">following</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="bio" contenteditable="true" data-field="bio" data-ph="Write your bio…"></div>
+      <div class="pbtns"><div>Edit profile</div><div>Share profile</div></div>
+
+      <div class="hls" id="hls"></div>
+
+      <div class="tabs">
+        <div class="on"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8"><rect x="3" y="3" width="18" height="18"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg></div>
+        <div><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 8h18M8 3l3 5M14 3l3 5"/><path d="m10 11.5 5 3-5 3z"/></svg></div>
+        <div><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M6.5 19c1.2-2.6 3.1-4 5.5-4s4.3 1.4 5.5 4"/></svg></div>
+      </div>
+
+      <div class="grid" id="grid"></div>
+      <div class="empty" id="empty"><div class="box" id="emptyBox">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.4"><rect x="3" y="3" width="18" height="18"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
+        <h3>Add your first posts</h3>
+        <p>Drag images here or click to choose.<br>Select many at once — they appear at the top of the grid.</p>
+      </div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Post view -->
+<div class="modal" id="postModal">
+  <button class="x" id="postClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <button class="nav prev" id="postPrev" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4"><path d="m15 6-6 6 6 6"/></svg></button>
+  <button class="nav next" id="postNext" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+  <div class="post">
+    <div class="media" id="pmMedia"><div class="frame"><img id="pmImg" alt=""><div class="crop top"></div><div class="crop bot"></div></div></div>
+    <div class="side">
+      <div class="hd"><div class="mini" id="pmAvatar"></div><b id="pmUser"></b><span class="pos" id="pmPos"></span></div>
+      <div class="body">
+        <div>
+          <span class="lbl">Post type</span>
+          <div class="seg" id="pmType">
+            <button data-type="single"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="1"/></svg>Single</button>
+            <button data-type="carousel"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><rect x="7" y="7" width="13" height="14" rx="1"/><path d="M4 17V4h13"/></svg>Carousel</button>
+            <button data-type="reel"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 8h18M8 3l3 5M14 3l3 5"/><path class="fill" d="m10 11.5 5 3-5 3z" fill="#000" stroke="none"/></svg>Reel</button>
+          </div>
+        </div>
+        <div>
+          <span class="lbl">Planned posting date</span>
+          <div class="row"><input type="date" class="field" id="pmDate"><input type="time" class="field" id="pmTime" style="max-width:120px"></div>
+          <div class="meta"><button class="linkbtn" id="pmClearDate">Clear date</button><span></span></div>
+        </div>
+        <div>
+          <span class="lbl">Caption &amp; hashtags</span>
+          <textarea class="field" id="pmCaption" placeholder="Write a caption…&#10;&#10;#glissant #glissantlove"></textarea>
+          <div class="meta"><span id="pmChars"></span><span id="pmTags"></span></div>
+        </div>
+        <div>
+          <span class="lbl">Position in grid</span>
+          <div class="moves"><button class="obtn" id="pmEarlier">◀ Move left</button><button class="obtn" id="pmLater">Move right ▶</button></div>
+        </div>
+        <label class="chk"><input type="checkbox" id="pmCrop"> Show what the 3:4 grid tile crops off</label>
+      </div>
+      <div class="ft">
+        <button class="del" id="pmDelete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg>Delete post</button>
+        <button class="done" id="pmDone">Done</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Highlight dialog -->
+<div class="modal" id="hlModal">
+  <div class="dlg">
+    <h4 id="hlTitle">Highlight</h4>
+    <div class="bigcv" id="hlCover" title="Click to upload a cover"><div id="hlCoverIn"></div></div>
+    <div class="center"><button class="linkbtn" id="hlCoverBtn">Upload cover</button></div>
+    <span class="lbl">Name</span>
+    <input class="field" id="hlName" maxlength="32" placeholder="e.g. NEW IN">
+    <div class="moves"><button class="obtn" id="hlLeft">◀ Move left</button><button class="obtn" id="hlRight">Move right ▶</button></div>
+    <div class="acts">
+      <button class="del" id="hlDelete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg>Delete</button>
+      <button class="done" id="hlDone">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="dropov" id="dropov"><div>Drop images to add posts<span>They'll appear at the top of your grid</span></div></div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
+
+<input type="file" id="filePosts" accept="image/*" multiple hidden>
+<input type="file" id="fileAvatar" accept="image/*" hidden>
+<input type="file" id="fileCover" accept="image/*" hidden>
+
+<script>
+(() => {
+'use strict';
+
+/* ================= Storage (IndexedDB: images + state) ================= */
+const DB_NAME = 'glissant-feed-planner', DB_VER = 1;
+let db;
+function openDB(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, DB_VER);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains('images')) d.createObjectStore('images');
+      if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function tx(store, mode, fn){
+  return new Promise((res, rej) => {
+    const t = db.transaction(store, mode);
+    const s = t.objectStore(store);
+    const out = fn(s);
+    t.oncomplete = () => res(out && 'result' in out ? out.result : undefined);
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error);
+  });
+}
+const putImage = (id, blob) => tx('images', 'readwrite', s => s.put(blob, id));
+const getImage = id => tx('images', 'readonly', s => s.get(id));
+const delImage = id => tx('images', 'readwrite', s => s.delete(id));
+const allImageKeys = () => tx('images', 'readonly', s => s.getAllKeys());
+const putMeta = (k, v) => tx('meta', 'readwrite', s => s.put(v, k));
+const getMeta = k => tx('meta', 'readonly', s => s.get(k));
+
+/* ================= State ================= */
+const DEFAULT = {
+  profile: { username:'glissantlove', name:'Glissant', bio:'', posts:'0', followers:'0', following:'0', avatar:null },
+  highlights: [],
+  posts: []   // [{id, img, name, type, caption, date, time}] index 0 = top-left (newest)
+};
+let state = JSON.parse(JSON.stringify(DEFAULT));
+const urls = new Map();       // image id -> object URL
+const undoStack = [];
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function urlFor(id){
+  if (!id) return null;
+  if (urls.has(id)) return urls.get(id);
+  const b = await getImage(id);
+  if (!b) return null;
+  const u = URL.createObjectURL(b);
+  urls.set(id, u);
+  return u;
+}
+
+let saveTimer;
+function save(){
+  $('saved').textContent = 'Saving…';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try { await putMeta('state', JSON.parse(JSON.stringify(state))); $('saved').innerHTML = '<b>✓</b> Saved'; }
+    catch(e){ $('saved').textContent = 'Not saved!'; console.error(e); alertOnce('Could not save. Your browser storage may be full or blocked (private window?).'); }
+  }, 250);
+}
+let alerted = false;
+function alertOnce(m){ if (!alerted){ alerted = true; toast(m, false, 6000); } }
+
+/* ================= Undo ================= */
+function snapshot(label){
+  undoStack.push({ label, data: JSON.stringify(state) });
+  if (undoStack.length > 60) undoStack.shift();
+  $('btnUndo').disabled = false;
+}
+function undo(){
+  const s = undoStack.pop();
+  if (!s) return;
+  state = JSON.parse(s.data);
+  $('btnUndo').disabled = !undoStack.length;
+  renderAll(); save();
+  if (openIdx !== null){ if (openIdx >= state.posts.length) closePost(); else openPost(openIdx); }
+  toast('Undone: ' + s.label, false);
+}
+
+/* ================= Toast ================= */
+let toastTimer;
+function toast(msg, withUndo = true, ms = 3200){
+  $('toastMsg').textContent = msg;
+  $('toastUndo').style.display = withUndo ? '' : 'none';
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
+}
+$('toastUndo').onclick = () => { $('toast').classList.remove('show'); undo(); };
+
+/* ================= Icons ================= */
+const ICON = {
+  carousel: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M17 2H7.5A2.5 2.5 0 0 0 5 4.5V5h11.5A2.5 2.5 0 0 1 19 7.5V19h.5a2.5 2.5 0 0 0 2.5-2.5V7a5 5 0 0 0-5-5Z"/><rect x="2" y="7" width="15" height="15" rx="2.5"/></svg>',
+  reel: '<svg viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="none" stroke="#fff" stroke-width="2"/><path d="M2.5 8h19M8.5 2.5 11.5 8M14.5 2.5 17.5 8" stroke="#fff" stroke-width="2" fill="none"/><path d="m10 11 5.5 3.25L10 17.5z" fill="#fff"/></svg>'
+};
+
+/* ================= Rendering ================= */
+function fmtDate(p){
+  if (!p.date) return '';
+  const d = new Date(p.date + 'T' + (p.time || '12:00'));
+  let s = d.toLocaleDateString(undefined, { weekday:'short', day:'numeric', month:'short' });
+  if (p.time) s += ' · ' + d.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
+  return s;
+}
+
+function renderProfile(){
+  document.querySelectorAll('[data-field]').forEach(el => {
+    if (document.activeElement !== el) el.textContent = state.profile[el.dataset.field] || '';
+  });
+  renderAvatar();
+}
+async function renderAvatar(){
+  const u = await urlFor(state.profile.avatar);
+  const el = $('avatarIn');
+  el.style.backgroundImage = u ? `url("${u}")` : '';
+  el.textContent = u ? '' : 'G';
+  $('pmAvatar').style.backgroundImage = u ? `url("${u}")` : '';
+}
+
+async function renderHighlights(){
+  const wrap = $('hls');
+  const parts = [];
+  for (const h of state.highlights){
+    const u = await urlFor(h.cover);
+    parts.push(`<button class="hl" data-id="${h.id}"><div class="ring"><div class="cv" style="${u ? `background-image:url('${u}')` : ''}">${u ? '' : esc((h.title || '·').trim().charAt(0).toUpperCase())}</div></div><div class="t">${esc(h.title || ' ')}</div></button>`);
+  }
+  parts.push(`<button class="hl add" id="hlAdd"><div class="ring"><div class="cv"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><path d="M12 5v14M5 12h14"/></svg></div></div><div class="t">New</div></button>`);
+  wrap.innerHTML = parts.join('');
+}
+
+async function renderGrid(newIds = []){
+  const grid = $('grid');
+  $('empty').style.display = state.posts.length ? 'none' : '';
+  const total = state.posts.length;
+  const w = Math.max(2, String(total).length);
+  const html = [];
+  for (let i = 0; i < total; i++){
+    const p = state.posts[i];
+    const u = await urlFor(p.img);
+    const n = String(total - i).padStart(w, '0');
+    html.push(`<div class="tile${newIds.includes(p.id) ? ' new' : ''}" draggable="true" data-id="${p.id}" title="Posting order ${n}${p.date ? ' · ' + esc(fmtDate(p)) : ''}">
+      ${u ? `<img src="${u}" alt="">` : ''}
+      <span class="num">${n}</span>
+      ${p.type !== 'single' ? `<span class="type">${ICON[p.type]}</span>` : ''}
+      ${p.date ? `<span class="date">${esc(fmtDate(p))}</span>` : (p.caption ? '<span class="cap" title="Has caption"></span>' : '')}
+    </div>`);
+  }
+  grid.innerHTML = html.join('');
+}
+
+function renderAll(newIds){ renderProfile(); renderHighlights(); renderGrid(newIds); }
+
+/* ================= Profile editing ================= */
+document.querySelectorAll('[data-field]').forEach(el => {
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && el.classList.contains('one')){ e.preventDefault(); el.blur(); }
+  });
+  el.addEventListener('paste', e => {
+    e.preventDefault();
+    const t = (e.clipboardData || window.clipboardData).getData('text');
+    document.execCommand('insertText', false, el.classList.contains('one') ? t.replace(/\s*\n\s*/g, ' ') : t);
+  });
+  el.addEventListener('input', () => {
+    state.profile[el.dataset.field] = el.innerText.replace(/\n$/, '');
+    save();
+  });
+});
+function setEditable(on){
+  document.querySelectorAll('[data-field]').forEach(el => el.contentEditable = on ? 'true' : 'false');
+  document.querySelectorAll('.tile').forEach(t => t.draggable = on);
+}
+
+$('avatar').onclick = () => { if (!isPreview()) $('fileAvatar').click(); };
+$('fileAvatar').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const id = 'img_' + uid();
+  await putImage(id, f);
+  state.profile.avatar = id;
+  renderAvatar(); save();
+};
+
+/* ================= Uploading posts ================= */
+async function addFiles(files){
+  const imgs = [...files].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(f.name));
+  if (!imgs.length){ toast('Those files are not images.', false); return; }
+  snapshot(imgs.length === 1 ? 'upload' : `upload of ${imgs.length} images`);
+  const fresh = [];
+  $('saved').textContent = 'Adding…';
+  for (const f of imgs){
+    const id = 'p_' + uid();
+    const img = 'img_' + uid();
+    await putImage(img, f);
+    fresh.push({ id, img, name: f.name, type: 'single', caption: '', date: '', time: '' });
+  }
+  state.posts = fresh.concat(state.posts);
+  await renderGrid(fresh.map(p => p.id));
+  save();
+  toast(`${fresh.length} post${fresh.length > 1 ? 's' : ''} added to the top`);
+  window.scrollTo({ top: $('grid').offsetTop - 120, behavior: 'smooth' });
+}
+$('btnAdd').onclick = () => $('filePosts').click();
+$('emptyBox').onclick = () => $('filePosts').click();
+$('filePosts').onchange = e => { const f = e.target.files; if (f.length) addFiles(f); e.target.value = ''; };
+
+// whole-page file drop
+let fileDragDepth = 0;
+const isFileDrag = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+window.addEventListener('dragenter', e => { if (!isFileDrag(e)) return; e.preventDefault(); fileDragDepth++; $('dropov').classList.add('show'); });
+window.addEventListener('dragleave', e => { if (!isFileDrag(e)) return; fileDragDepth--; if (fileDragDepth <= 0){ fileDragDepth = 0; $('dropov').classList.remove('show'); } });
+window.addEventListener('dragover', e => { if (isFileDrag(e)){ e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+window.addEventListener('drop', e => {
+  if (!isFileDrag(e)) return;
+  e.preventDefault(); fileDragDepth = 0; $('dropov').classList.remove('show');
+  if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+});
+
+/* ================= Reordering (drag & drop tiles) ================= */
+let dragEl = null, dragSnapshot = null, dragOrder = null;
+const grid = $('grid');
+grid.addEventListener('dragstart', e => {
+  const t = e.target.closest('.tile');
+  if (!t || isPreview()){ e.preventDefault(); return; }
+  dragEl = t;
+  dragSnapshot = JSON.stringify(state);
+  dragOrder = state.posts.map(p => p.id).join();
+  e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/x-glissant', t.dataset.id); } catch(_){}
+  requestAnimationFrame(() => t.classList.add('dragging'));
+});
+grid.addEventListener('dragover', e => {
+  if (!dragEl) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const over = e.target.closest('.tile');
+  if (!over || over === dragEl) return;
+  const tiles = [...grid.children];
+  const from = tiles.indexOf(dragEl), to = tiles.indexOf(over);
+  if (from < to) grid.insertBefore(dragEl, over.nextSibling); else grid.insertBefore(dragEl, over);
+});
+grid.addEventListener('drop', e => { if (dragEl) e.preventDefault(); });
+grid.addEventListener('dragend', () => {
+  if (!dragEl) return;
+  dragEl.classList.remove('dragging');
+  const order = [...grid.children].map(t => t.dataset.id);
+  if (order.join() !== dragOrder){
+    undoStack.push({ label: 'move', data: dragSnapshot });
+    $('btnUndo').disabled = false;
+    const byId = new Map(state.posts.map(p => [p.id, p]));
+    state.posts = order.map(id => byId.get(id));
+    save();
+  }
+  dragEl = null;
+  renderGrid();
+});
+
+function movePost(i, delta){
+  const j = i + delta;
+  if (j < 0 || j >= state.posts.length) return i;
+  snapshot('move');
+  const [p] = state.posts.splice(i, 1);
+  state.posts.splice(j, 0, p);
+  renderGrid(); save();
+  return j;
+}
+
+/* ================= Post view ================= */
+let openIdx = null;
+grid.addEventListener('click', e => {
+  const t = e.target.closest('.tile');
+  if (!t || isPreview()) return;
+  openPost(state.posts.findIndex(p => p.id === t.dataset.id));
+});
+
+async function openPost(i){
+  if (i < 0 || i >= state.posts.length) return;
+  openIdx = i;
+  captionTyping = false;
+  const p = state.posts[i];
+  $('pmImg').src = (await urlFor(p.img)) || '';
+  $('pmUser').textContent = state.profile.username || 'glissantlove';
+  const total = state.posts.length, w = Math.max(2, String(total).length);
+  $('pmPos').textContent = `Post ${String(total - i).padStart(w, '0')} of ${total}`;
+  $('pmCaption').value = p.caption || '';
+  $('pmDate').value = p.date || '';
+  $('pmTime').value = p.time || '';
+  [...$('pmType').children].forEach(b => b.classList.toggle('on', b.dataset.type === p.type));
+  $('postPrev').disabled = i === 0;
+  $('postNext').disabled = i === total - 1;
+  $('pmEarlier').disabled = i === 0;
+  $('pmLater').disabled = i === total - 1;
+  updateCounts();
+  $('postModal').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+function closePost(){
+  openIdx = null;
+  $('postModal').classList.remove('show');
+  document.body.style.overflow = '';
+  renderGrid();
+}
+function cur(){ return openIdx === null ? null : state.posts[openIdx]; }
+function updateCounts(){
+  const v = $('pmCaption').value;
+  const tags = (v.match(/(^|\s)#[^\s#]+/g) || []).length;
+  $('pmChars').innerHTML = v.length > 2200 ? `<span class="warn">${v.length.toLocaleString()} / 2,200 characters — too long</span>` : `${v.length.toLocaleString()} / 2,200 characters`;
+  $('pmTags').innerHTML = tags > 5 ? `<span class="warn">${tags} hashtags — Instagram allows 5</span>` : `${tags} / 5 hashtags`;
+}
+
+let captionTyping = false;
+$('pmCaption').addEventListener('focus', () => { captionTyping = false; });
+$('pmCaption').addEventListener('input', () => {
+  const p = cur(); if (!p) return;
+  if (!captionTyping){ snapshot('caption edit'); captionTyping = true; }
+  p.caption = $('pmCaption').value; updateCounts(); save();
+});
+$('pmDate').addEventListener('change', () => { const p = cur(); if (!p) return; snapshot('date change'); p.date = $('pmDate').value; save(); renderGrid(); });
+$('pmTime').addEventListener('change', () => { const p = cur(); if (!p) return; snapshot('time change'); p.time = $('pmTime').value; save(); renderGrid(); });
+$('pmClearDate').onclick = () => { const p = cur(); if (!p) return; snapshot('date change'); p.date = ''; p.time = ''; $('pmDate').value = ''; $('pmTime').value = ''; save(); renderGrid(); };
+$('pmType').addEventListener('click', e => {
+  const b = e.target.closest('button'); const p = cur(); if (!b || !p) return;
+  if (p.type === b.dataset.type) return;
+  snapshot('type change'); p.type = b.dataset.type;
+  [...$('pmType').children].forEach(x => x.classList.toggle('on', x === b));
+  save(); renderGrid();
+});
+$('pmEarlier').onclick = () => { if (openIdx !== null) openPost(movePost(openIdx, -1)); };
+$('pmLater').onclick = () => { if (openIdx !== null) openPost(movePost(openIdx, +1)); };
+$('pmCrop').onchange = e => $('pmMedia').classList.toggle('showcrop', e.target.checked);
+$('pmDelete').onclick = () => {
+  if (openIdx === null) return;
+  snapshot('delete');
+  state.posts.splice(openIdx, 1);
+  save();
+  const next = Math.min(openIdx, state.posts.length - 1);
+  if (next >= 0) { openPost(next); renderGrid(); } else closePost();
+  toast('Post deleted');
+};
+$('postClose').onclick = closePost;
+$('pmDone').onclick = closePost;
+$('postPrev').onclick = () => openPost(openIdx - 1);
+$('postNext').onclick = () => openPost(openIdx + 1);
+$('postModal').addEventListener('mousedown', e => { if (e.target === $('postModal')) closePost(); });
+
+/* ================= Highlights ================= */
+let hlId = null;
+$('hls').addEventListener('click', e => {
+  if (isPreview()) return;
+  const b = e.target.closest('.hl'); if (!b) return;
+  if (b.id === 'hlAdd'){
+    snapshot('new highlight');
+    const h = { id: 'h_' + uid(), title: 'New', cover: null };
+    state.highlights.push(h); save(); renderHighlights();
+    openHl(h.id, true);
+  } else openHl(b.dataset.id);
+});
+async function openHl(id, isNew){
+  hlId = id;
+  const h = state.highlights.find(x => x.id === id); if (!h) return;
+  $('hlTitle').textContent = isNew ? 'New highlight' : 'Edit highlight';
+  $('hlName').value = h.title;
+  const u = await urlFor(h.cover);
+  $('hlCoverIn').style.backgroundImage = u ? `url("${u}")` : '';
+  $('hlCoverIn').textContent = u ? '' : '+';
+  const i = state.highlights.indexOf(h);
+  $('hlLeft').disabled = i === 0; $('hlRight').disabled = i === state.highlights.length - 1;
+  $('hlModal').classList.add('show');
+  if (isNew) setTimeout(() => $('hlName').select(), 50);
+}
+function closeHl(){ hlId = null; $('hlModal').classList.remove('show'); renderHighlights(); }
+let hlTyping = false;
+$('hlName').addEventListener('focus', () => hlTyping = false);
+$('hlName').addEventListener('input', () => {
+  const h = state.highlights.find(x => x.id === hlId); if (!h) return;
+  if (!hlTyping){ snapshot('highlight rename'); hlTyping = true; }
+  h.title = $('hlName').value; save(); renderHighlights();
+});
+$('hlName').addEventListener('keydown', e => { if (e.key === 'Enter') closeHl(); });
+$('hlCover').onclick = $('hlCoverBtn').onclick = () => $('fileCover').click();
+$('fileCover').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  const h = state.highlights.find(x => x.id === hlId); if (!f || !h) return;
+  snapshot('highlight cover');
+  const id = 'img_' + uid(); await putImage(id, f);
+  h.cover = id; save(); openHl(h.id); renderHighlights();
+};
+function moveHl(d){
+  const i = state.highlights.findIndex(x => x.id === hlId), j = i + d;
+  if (i < 0 || j < 0 || j >= state.highlights.length) return;
+  snapshot('highlight move');
+  const [h] = state.highlights.splice(i, 1); state.highlights.splice(j, 0, h);
+  save(); renderHighlights(); openHl(hlId);
+}
+$('hlLeft').onclick = () => moveHl(-1);
+$('hlRight').onclick = () => moveHl(1);
+$('hlDelete').onclick = () => {
+  const i = state.highlights.findIndex(x => x.id === hlId); if (i < 0) return;
+  snapshot('highlight delete'); state.highlights.splice(i, 1); save(); closeHl(); toast('Highlight deleted');
+};
+$('hlDone').onclick = closeHl;
+$('hlModal').addEventListener('mousedown', e => { if (e.target === $('hlModal')) closeHl(); });
+
+/* ================= Phone preview ================= */
+const isPreview = () => document.body.classList.contains('preview');
+$('btnPreview').onclick = () => {
+  const on = !isPreview();
+  document.body.classList.toggle('preview', on);
+  $('btnPreview').classList.toggle('on', on);
+  $('btnPreview').querySelector('span').textContent = on ? 'Back to editing' : 'Phone preview';
+  setEditable(!on);
+  const now = new Date(); $('clock').textContent = (now.getHours() % 12 || 12) + ':' + String(now.getMinutes()).padStart(2, '0');
+  window.scrollTo({ top: 0 });
+};
+
+/* ================= Keyboard ================= */
+document.addEventListener('keydown', e => {
+  const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !typing){ e.preventDefault(); undo(); return; }
+  if (e.key === 'Escape'){
+    if ($('hlModal').classList.contains('show')) closeHl();
+    else if (openIdx !== null) closePost();
+    return;
+  }
+  if (openIdx !== null && !typing){
+    if (e.key === 'ArrowLeft' && openIdx > 0) openPost(openIdx - 1);
+    if (e.key === 'ArrowRight' && openIdx < state.posts.length - 1) openPost(openIdx + 1);
+  }
+});
+$('btnUndo').onclick = undo;
+
+/* ================= Export (zip, no libraries) ================= */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8){ let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(files){ // files: [{name, data:Uint8Array}]
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  const d = new Date();
+  const dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const f of files){
+    const name = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, dosTime, true); h.setUint16(12, dosDate, true); h.setUint32(14, crc, true);
+    h.setUint32(18, size, true); h.setUint32(22, size, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(h.buffer, name, f.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, dosTime, true); c.setUint16(14, dosDate, true); c.setUint32(16, crc, true);
+    c.setUint32(20, size, true); c.setUint32(24, size, true); c.setUint16(28, name.length, true);
+    c.setUint32(42, offset, true);
+    central.push(c.buffer, name);
+    offset += 30 + name.length + size;
+  }
+  const cSize = central.reduce((s, p) => s + (p.byteLength ?? p.length), 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, cSize, true); e.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' });
+}
+function extOf(p, blob){
+  const m = /\.([a-z0-9]{2,5})$/i.exec(p.name || '');
+  if (m) return m[1].toLowerCase().replace('jpeg', 'jpg');
+  const t = (blob.type || '').split('/')[1] || 'jpg';
+  return t.replace('jpeg', 'jpg');
+}
+$('btnExport').onclick = async () => {
+  if (!state.posts.length){ toast('Add some posts first.', false); return; }
+  $('btnExport').disabled = true; $('saved').textContent = 'Exporting…';
+  try {
+    const order = state.posts.slice().reverse(); // bottom of grid = posted first
+    const w = Math.max(2, String(order.length).length);
+    const files = [];
+    const label = { single: 'Single post', carousel: 'Carousel', reel: 'Reel' };
+    let txt = `GLISSANT — POSTING PLAN\n@${state.profile.username}\nExported ${new Date().toLocaleString()}\n` +
+              `Order: 01 is posted first. The last number is the newest post (top-left of the grid).\n\n`;
+    for (let i = 0; i < order.length; i++){
+      const p = order[i], n = String(i + 1).padStart(w, '0');
+      const blob = await getImage(p.img);
+      if (!blob) continue;
+      const fname = `${n}.${extOf(p, blob)}`;
+      files.push({ name: fname, data: new Uint8Array(await blob.arrayBuffer()) });
+      txt += `────────────────────────────\n${n}  ·  ${label[p.type]}  ·  ${fname}\n` +
+             `Planned: ${p.date ? fmtDate(p) + ` (${p.date}${p.time ? ' ' + p.time : ''})` : 'no date set'}\n\n` +
+             `${p.caption ? p.caption : '(no caption)'}\n\n`;
+    }
+    files.push({ name: `${'0'.repeat(w)}-captions-and-dates.txt`, data: new TextEncoder().encode('\ufeff' + txt.replace(/\n/g, '\r\n')) });
+    const zip = makeZip(files);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(zip);
+    a.download = `glissant-feed-${new Date().toISOString().slice(0, 10)}.zip`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast(`Exported ${files.length - 1} images + captions`, false);
+  } catch(err){ console.error(err); toast('Export failed: ' + err.message, false, 6000); }
+  $('btnExport').disabled = false; $('saved').innerHTML = '<b>✓</b> Saved';
+};
+
+/* ================= Start ================= */
+(async () => {
+  try {
+    db = await openDB();
+    const saved = await getMeta('state');
+    if (saved) state = Object.assign(JSON.parse(JSON.stringify(DEFAULT)), saved, { profile: Object.assign({}, DEFAULT.profile, saved.profile) });
+    // clean up images no longer used (deleted posts from earlier visits)
+    const used = new Set([state.profile.avatar, ...state.highlights.map(h => h.cover), ...state.posts.map(p => p.img)].filter(Boolean));
+    for (const k of await allImageKeys()) if (!used.has(k)) delImage(k);
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    $('saved').innerHTML = '<b>✓</b> Saved';
+  } catch(e){
+    console.error(e);
+    toast('Your browser is blocking storage, so changes won\'t be kept. Try a normal (non-private) window.', false, 8000);
+  }
+  renderAll();
+})();
+})();
+</script>
+</body>
+</html>
