@@ -175,9 +175,29 @@
   .side .ft{padding:12px 16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
   .del{background:none;border:none;color:var(--black);font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;display:flex;align-items:center;gap:6px;padding:6px 0}
   .del:hover{color:var(--gold)}
+  .del:disabled{opacity:.3;cursor:default;color:var(--black)}
   .del svg{width:15px;height:15px}
   .done{background:var(--black);color:var(--white);border:none;padding:10px 22px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:500}
   .done:hover{background:var(--gold);color:var(--black)}
+
+  /* carousel */
+  .slidenav{position:absolute;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.92);border:none;display:flex;align-items:center;justify-content:center;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+  .slidenav svg{width:14px;height:14px}
+  .slidenav.l{left:12px}.slidenav.r{right:12px}
+  .slidenav[hidden],.scount[hidden],#slidesBox[hidden]{display:none}
+  .dots{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:center;gap:5px;z-index:2;pointer-events:none}
+  .dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.55)}
+  .dots i.on{background:var(--gold)}
+  .scount{position:absolute;top:12px;right:12px;background:rgba(0,0,0,.7);color:var(--white);font-size:11px;font-weight:500;padding:4px 10px;border-radius:12px;z-index:2;letter-spacing:.04em}
+  .slides{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .sl{position:relative;aspect-ratio:4/5;background:var(--faint) center/cover no-repeat;cursor:grab;outline-offset:-2px;border:none;padding:0}
+  .sl.on{outline:2px solid var(--gold)}
+  .sl .rm{position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:var(--black);color:var(--white);border:none;font-size:12px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center}
+  .sl .rm:hover{background:var(--gold);color:var(--black)}
+  .sl .cov{position:absolute;left:0;right:0;bottom:0;background:var(--black);color:var(--gold);font-size:8.5px;letter-spacing:.12em;text-align:center;padding:2px 0;font-weight:600}
+  .sl.dragging{opacity:.3}
+  .sl.addsl{border:1px dashed var(--gold);display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:22px;font-weight:300;cursor:pointer;background:none}
+  .smallnote{font-size:10.5px;color:var(--soft);margin-top:8px;line-height:1.5}
 
   /* small dialog (highlights) */
   .dlg{background:var(--white);width:100%;max-width:360px;padding:26px 24px 22px}
@@ -279,7 +299,7 @@
   <button class="nav prev" id="postPrev" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4"><path d="m15 6-6 6 6 6"/></svg></button>
   <button class="nav next" id="postNext" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
   <div class="post">
-    <div class="media" id="pmMedia"><div class="frame"><img id="pmImg" alt=""><div class="crop top"></div><div class="crop bot"></div></div></div>
+    <div class="media" id="pmMedia"><div class="frame"><img id="pmImg" alt=""><div class="crop top"></div><div class="crop bot"></div><button class="slidenav l" id="slPrev" aria-label="Previous slide" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.6"><path d="m15 6-6 6 6 6"/></svg></button><button class="slidenav r" id="slNext" aria-label="Next slide" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.6"><path d="m9 6 6 6-6 6"/></svg></button><span class="scount" id="slCount" hidden></span><div class="dots" id="slDots"></div></div></div>
     <div class="side">
       <div class="hd"><div class="mini" id="pmAvatar"></div><b id="pmUser"></b><span class="pos" id="pmPos"></span></div>
       <div class="body">
@@ -290,6 +310,12 @@
             <button data-type="carousel"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><rect x="7" y="7" width="13" height="14" rx="1"/><path d="M4 17V4h13"/></svg>Carousel</button>
             <button data-type="reel"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 8h18M8 3l3 5M14 3l3 5"/><path class="fill" d="m10 11.5 5 3-5 3z" fill="#000" stroke="none"/></svg>Reel</button>
           </div>
+        </div>
+        <div id="slidesBox" hidden>
+          <span class="lbl">Carousel slides <span id="slNum" style="color:var(--gold)"></span></span>
+          <div class="slides" id="slides"></div>
+          <div class="moves" style="margin-top:8px"><button class="obtn" id="slCover">★ Make this slide the cover</button></div>
+          <div class="smallnote">Click + to add images (up to 20). Drag slides to change their order. The first slide is the cover shown in your grid.</div>
         </div>
         <div>
           <span class="lbl">Planned posting date</span>
@@ -309,6 +335,7 @@
       </div>
       <div class="ft">
         <button class="del" id="pmDelete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg>Delete post</button>
+        <button class="del" id="pmUndo" title="Undo your last change"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
         <button class="done" id="pmDone">Done</button>
       </div>
     </div>
@@ -337,6 +364,7 @@
 <input type="file" id="filePosts" accept="image/*" multiple hidden>
 <input type="file" id="fileAvatar" accept="image/*" hidden>
 <input type="file" id="fileCover" accept="image/*" hidden>
+<input type="file" id="fileSlides" accept="image/*" multiple hidden>
 
 <script>
 (() => {
@@ -422,7 +450,7 @@ function undo(){
   state = JSON.parse(s.data);
   $('btnUndo').disabled = !undoStack.length;
   renderAll(); save();
-  if (openIdx !== null){ if (openIdx >= state.posts.length) closePost(); else openPost(openIdx); }
+  if (openIdx !== null){ if (openIdx >= state.posts.length) closePost(); else openPost(openIdx, true); }
   toast('Undone: ' + s.label, false);
 }
 
@@ -539,7 +567,7 @@ async function addFiles(files){
     const id = 'p_' + uid();
     const img = 'img_' + uid();
     await putImage(img, f);
-    fresh.push({ id, img, name: f.name, type: 'single', caption: '', date: '', time: '' });
+    fresh.push({ id, img, slides: [img], name: f.name, type: 'single', caption: '', date: '', time: '' });
   }
   state.posts = fresh.concat(state.posts);
   await renderGrid(fresh.map(p => p.id));
@@ -554,13 +582,15 @@ $('filePosts').onchange = e => { const f = e.target.files; if (f.length) addFile
 // whole-page file drop
 let fileDragDepth = 0;
 const isFileDrag = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-window.addEventListener('dragenter', e => { if (!isFileDrag(e)) return; e.preventDefault(); fileDragDepth++; $('dropov').classList.add('show'); });
+window.addEventListener('dragenter', e => { if (!isFileDrag(e)) return; e.preventDefault(); fileDragDepth++;
+  $('dropov').firstElementChild.innerHTML = openIdx !== null ? 'Drop images to add slides<span>This post becomes a carousel</span>' : 'Drop images to add posts<span>They\'ll appear at the top of your grid</span>';
+  $('dropov').classList.add('show'); });
 window.addEventListener('dragleave', e => { if (!isFileDrag(e)) return; fileDragDepth--; if (fileDragDepth <= 0){ fileDragDepth = 0; $('dropov').classList.remove('show'); } });
 window.addEventListener('dragover', e => { if (isFileDrag(e)){ e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
 window.addEventListener('drop', e => {
   if (!isFileDrag(e)) return;
   e.preventDefault(); fileDragDepth = 0; $('dropov').classList.remove('show');
-  if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+  if (e.dataTransfer.files.length){ if (openIdx !== null) addSlides(e.dataTransfer.files); else addFiles(e.dataTransfer.files); }
 });
 
 /* ================= Reordering (drag & drop tiles) ================= */
@@ -620,12 +650,13 @@ grid.addEventListener('click', e => {
   openPost(state.posts.findIndex(p => p.id === t.dataset.id));
 });
 
-async function openPost(i){
+async function openPost(i, keepSlide){
   if (i < 0 || i >= state.posts.length) return;
+  if (openIdx !== i || !keepSlide) slideIdx = 0;
   openIdx = i;
   captionTyping = false;
   const p = state.posts[i];
-  $('pmImg').src = (await urlFor(p.img)) || '';
+  renderMedia();
   $('pmUser').textContent = state.profile.username || 'glissantlove';
   const total = state.posts.length, w = Math.max(2, String(total).length);
   $('pmPos').textContent = `Post ${String(total - i).padStart(w, '0')} of ${total}`;
@@ -670,8 +701,130 @@ $('pmType').addEventListener('click', e => {
   if (p.type === b.dataset.type) return;
   snapshot('type change'); p.type = b.dataset.type;
   [...$('pmType').children].forEach(x => x.classList.toggle('on', x === b));
-  save(); renderGrid();
+  save(); renderGrid(); renderMedia();
 });
+
+/* ================= Carousel slides ================= */
+let slideIdx = 0;
+const slidesOf = p => (Array.isArray(p.slides) && p.slides.length) ? p.slides : [p.img];
+async function renderMedia(){
+  const p = cur(); if (!p) return;
+  p.slides = slidesOf(p);
+  const sl = p.type === 'carousel' ? p.slides : [p.slides[0]];
+  slideIdx = Math.max(0, Math.min(slideIdx, sl.length - 1));
+  $('pmImg').src = (await urlFor(sl[slideIdx])) || '';
+  const multi = sl.length > 1;
+  $('slPrev').hidden = !multi || slideIdx === 0;
+  $('slNext').hidden = !multi || slideIdx === sl.length - 1;
+  $('slDots').innerHTML = multi ? sl.map((_, k) => `<i class="${k === slideIdx ? 'on' : ''}"></i>`).join('') : '';
+  $('slCount').hidden = !multi;
+  $('slCount').textContent = `${slideIdx + 1}/${sl.length}`;
+  $('slidesBox').hidden = p.type !== 'carousel';
+  if (p.type === 'carousel') await renderSlideThumbs();
+}
+async function renderSlideThumbs(){
+  const p = cur(); if (!p) return;
+  const parts = [];
+  for (let k = 0; k < p.slides.length; k++){
+    const u = await urlFor(p.slides[k]);
+    parts.push(`<div class="sl${k === slideIdx ? ' on' : ''}" draggable="true" data-k="${k}" title="Slide ${k + 1}" style="background-image:url('${u || ''}')">${p.slides.length > 1 ? '<button class="rm" title="Remove this slide">×</button>' : ''}${k === 0 ? '<span class="cov">COVER</span>' : ''}</div>`);
+  }
+  if (p.slides.length < 20) parts.push('<button class="sl addsl" title="Add slides">+</button>');
+  $('slides').innerHTML = parts.join('');
+  $('slNum').textContent = `· ${p.slides.length} / 20`;
+  $('slCover').disabled = slideIdx === 0;
+}
+function syncCover(p){ p.img = p.slides[0]; }
+async function addSlides(files){
+  const p = cur(); if (!p) return;
+  p.slides = slidesOf(p);
+  let imgs = [...files].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(f.name));
+  if (!imgs.length){ toast('Those files are not images.', false); return; }
+  const room = 20 - p.slides.length;
+  if (room <= 0){ toast('A carousel can have up to 20 slides.', false); return; }
+  const skipped = imgs.length - room;
+  imgs = imgs.slice(0, room);
+  snapshot('adding slides');
+  const first = p.slides.length;
+  for (const f of imgs){ const id = 'img_' + uid(); await putImage(id, f); p.slides.push(id); }
+  if (p.type !== 'carousel'){
+    p.type = 'carousel';
+    [...$('pmType').children].forEach(x => x.classList.toggle('on', x.dataset.type === 'carousel'));
+  }
+  slideIdx = first;
+  save(); renderGrid(); renderMedia();
+  toast(skipped > 0 ? `Added ${imgs.length} slides (20 is the most Instagram allows)` : `Added ${imgs.length} slide${imgs.length > 1 ? 's' : ''}`);
+}
+$('fileSlides').onchange = e => { const f = e.target.files; if (f.length) addSlides(f); e.target.value = ''; };
+$('slides').addEventListener('click', e => {
+  const p = cur(); if (!p) return;
+  if (e.target.closest('.addsl')){ $('fileSlides').click(); return; }
+  const t = e.target.closest('.sl[data-k]'); if (!t) return;
+  const k = +t.dataset.k;
+  if (e.target.closest('.rm')){
+    if (p.slides.length < 2) return;
+    snapshot('slide removal');
+    p.slides.splice(k, 1); syncCover(p);
+    if (slideIdx >= k && slideIdx > 0) slideIdx--;
+    save(); renderGrid(); renderMedia();
+    toast('Slide removed');
+    return;
+  }
+  slideIdx = k; renderMedia();
+});
+$('slCover').onclick = () => {
+  const p = cur(); if (!p || slideIdx === 0) return;
+  snapshot('cover change');
+  const [id] = p.slides.splice(slideIdx, 1); p.slides.unshift(id); syncCover(p);
+  slideIdx = 0; save(); renderGrid(); renderMedia();
+  toast('Cover updated');
+};
+$('slPrev').onclick = () => { slideIdx--; renderMedia(); };
+$('slNext').onclick = () => { slideIdx++; renderMedia(); };
+// swipe on touch screens
+let swipeX = null;
+$('pmMedia').addEventListener('pointerdown', e => { swipeX = e.clientX; });
+$('pmMedia').addEventListener('pointerup', e => {
+  if (swipeX === null) return;
+  const dx = e.clientX - swipeX; swipeX = null;
+  const p = cur(); if (!p || p.type !== 'carousel' || Math.abs(dx) < 40) return;
+  const n = p.slides.length;
+  if (dx < 0 && slideIdx < n - 1){ slideIdx++; renderMedia(); }
+  if (dx > 0 && slideIdx > 0){ slideIdx--; renderMedia(); }
+});
+// drag to reorder slides
+let slDrag = null, slBefore = null;
+$('slides').addEventListener('dragstart', e => {
+  const t = e.target.closest('.sl[data-k]'); if (!t){ e.preventDefault(); return; }
+  slDrag = t; slBefore = JSON.stringify(state);
+  e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/x-glissant-slide', t.dataset.k); } catch(_){}
+  requestAnimationFrame(() => t.classList.add('dragging'));
+});
+$('slides').addEventListener('dragover', e => {
+  if (!slDrag) return;
+  e.preventDefault();
+  const over = e.target.closest('.sl[data-k]');
+  if (!over || over === slDrag) return;
+  const all = [...$('slides').querySelectorAll('.sl[data-k]')];
+  if (all.indexOf(slDrag) < all.indexOf(over)) $('slides').insertBefore(slDrag, over.nextSibling); else $('slides').insertBefore(slDrag, over);
+});
+$('slides').addEventListener('drop', e => { if (slDrag) e.preventDefault(); });
+$('slides').addEventListener('dragend', () => {
+  if (!slDrag) return;
+  const p = cur();
+  const order = [...$('slides').querySelectorAll('.sl[data-k]')].map(t => +t.dataset.k);
+  slDrag = null;
+  if (p && order.some((k, i) => k !== i)){
+    undoStack.push({ label: 'slide move', data: slBefore }); $('btnUndo').disabled = false;
+    const viewing = p.slides[slideIdx];
+    p.slides = order.map(k => p.slides[k]); syncCover(p);
+    slideIdx = p.slides.indexOf(viewing);
+    save(); renderGrid();
+  }
+  renderMedia();
+});
+
 $('pmEarlier').onclick = () => { if (openIdx !== null) openPost(movePost(openIdx, -1)); };
 $('pmLater').onclick = () => { if (openIdx !== null) openPost(movePost(openIdx, +1)); };
 $('pmCrop').onchange = e => $('pmMedia').classList.toggle('showcrop', e.target.checked);
@@ -775,6 +928,9 @@ document.addEventListener('keydown', e => {
   }
 });
 $('btnUndo').onclick = undo;
+$('pmUndo').onclick = undo;
+new MutationObserver(() => { $('pmUndo').disabled = $('btnUndo').disabled; }).observe($('btnUndo'), { attributes: true, attributeFilter: ['disabled'] });
+$('pmUndo').disabled = true;
 
 /* ================= Export (zip, no libraries) ================= */
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -807,7 +963,7 @@ function makeZip(files){ // files: [{name, data:Uint8Array}]
   return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' });
 }
 function extOf(p, blob){
-  const m = /\.([a-z0-9]{2,5})$/i.exec(p.name || '');
+  const m = /\.([a-z0-9]{2,5})$/i.exec(blob.name || p.name || '');
   if (m) return m[1].toLowerCase().replace('jpeg', 'jpg');
   const t = (blob.type || '').split('/')[1] || 'jpg';
   return t.replace('jpeg', 'jpg');
@@ -824,11 +980,18 @@ $('btnExport').onclick = async () => {
               `Order: 01 is posted first. The last number is the newest post (top-left of the grid).\n\n`;
     for (let i = 0; i < order.length; i++){
       const p = order[i], n = String(i + 1).padStart(w, '0');
-      const blob = await getImage(p.img);
-      if (!blob) continue;
-      const fname = `${n}.${extOf(p, blob)}`;
-      files.push({ name: fname, data: new Uint8Array(await blob.arrayBuffer()) });
-      txt += `────────────────────────────\n${n}  ·  ${label[p.type]}  ·  ${fname}\n` +
+      const ids = p.type === 'carousel' ? slidesOf(p) : [slidesOf(p)[0]];
+      const names = [];
+      for (let k = 0; k < ids.length; k++){
+        const blob = await getImage(ids[k]);
+        if (!blob) continue;
+        const fname = ids.length > 1 ? `${n}-${k + 1}.${extOf(p, blob)}` : `${n}.${extOf(p, blob)}`;
+        files.push({ name: fname, data: new Uint8Array(await blob.arrayBuffer()) });
+        names.push(fname);
+      }
+      if (!names.length) continue;
+      const fname = names.join(', ');
+      txt += `────────────────────────────\n${n}  ·  ${label[p.type]}${ids.length > 1 ? ` (${ids.length} slides)` : ''}  ·  ${fname}\n` +
              `Planned: ${p.date ? fmtDate(p) + ` (${p.date}${p.time ? ' ' + p.time : ''})` : 'no date set'}\n\n` +
              `${p.caption ? p.caption : '(no caption)'}\n\n`;
     }
@@ -850,8 +1013,9 @@ $('btnExport').onclick = async () => {
     db = await openDB();
     const saved = await getMeta('state');
     if (saved) state = Object.assign(JSON.parse(JSON.stringify(DEFAULT)), saved, { profile: Object.assign({}, DEFAULT.profile, saved.profile) });
+    state.posts.forEach(p => { if (!Array.isArray(p.slides) || !p.slides.length) p.slides = [p.img]; p.img = p.slides[0]; });
     // clean up images no longer used (deleted posts from earlier visits)
-    const used = new Set([state.profile.avatar, ...state.highlights.map(h => h.cover), ...state.posts.map(p => p.img)].filter(Boolean));
+    const used = new Set([state.profile.avatar, ...state.highlights.map(h => h.cover), ...state.posts.flatMap(p => [p.img, ...p.slides])].filter(Boolean));
     for (const k of await allImageKeys()) if (!used.has(k)) delImage(k);
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     $('saved').innerHTML = '<b>✓</b> Saved';
